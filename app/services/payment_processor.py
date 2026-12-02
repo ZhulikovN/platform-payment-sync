@@ -439,6 +439,7 @@ class PaymentProcessor:
             utm_content = utm.content or None
             utm_term = utm.term or None
             ym_uid = utm.metrika_client_id or utm.ym or None
+            traffic_source_val = utm.traffic_source or None
             domain = payment.course_order.domain or None
             user_class_value = payment.course_order.user.user_class
             is_parent_value = payment.course_order.is_parent
@@ -460,6 +461,7 @@ class PaymentProcessor:
                 user_class=user_class_value,
                 is_parent=is_parent_value,
                 promo_code=promo_code_value,
+                traffic_source=traffic_source_val,
             )
             logger.info(f"Новая сделка создана: ID={lead_id}")
 
@@ -640,6 +642,7 @@ class PaymentProcessor:
         utm_content = utm.content or None
         utm_term = utm.term or None
         ym_uid = utm.metrika_client_id or utm.ym or None
+        traffic_source_val = utm.traffic_source or None
         domain = payment.course_order.domain or None
         user_class_value = payment.course_order.user.user_class
         is_parent_value = payment.course_order.is_parent
@@ -661,6 +664,7 @@ class PaymentProcessor:
             user_class=user_class_value,
             is_parent=is_parent_value,
             promo_code=promo_code_value,
+            traffic_source=traffic_source_val,
         )
 
         logger.info(f"✓ Сделка создана: ID={lead_id}")
@@ -780,6 +784,7 @@ class PaymentProcessor:
         utm_term = None
         ym_uid = None
 
+        traffic_source = None
         if not skip_utm:
             utm = payment.course_order.utm
             utm_source = utm.source or None
@@ -788,6 +793,7 @@ class PaymentProcessor:
             utm_content = utm.content or None
             utm_term = utm.term or None
             ym_uid = utm.metrika_client_id or utm.ym or None
+            traffic_source = utm.traffic_source or None
 
         domain = payment.course_order.domain or None
         user_class_value = payment.course_order.user.user_class
@@ -817,6 +823,7 @@ class PaymentProcessor:
             grade_class_text=grade_class_text,
             is_parent=is_parent_value,
             promo_code=promo_code_value,
+            traffic_source=traffic_source,
         )
 
         if status_id:

@@ -58,6 +58,8 @@ class PaymentUTM(BaseModel):
     content: str = Field(default="", description="UTM content")
     ym: str = Field(default="", description="Yandex Metrika")
     metrika_client_id: str = Field(default="", description="Яндекс Метрика client ID")
+    traffic_source: str = Field(default="", description="Источник трафика (traffic_source)")
+    amo_tg_id: str = Field(default="", description="AMO Telegram ID")
 
 
 class CourseOrder(BaseModel):

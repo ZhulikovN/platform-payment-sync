@@ -628,6 +628,7 @@ class AmoCRMClient:
         user_class: int | None = None,
         is_parent: bool | None = None,
         promo_code: str | None = None,
+        traffic_source: str | None = None,
     ) -> int:
         """
         Создать новую сделку в AmoCRM с UTM параметрами.
@@ -694,6 +695,12 @@ class AmoCRMClient:
             logger.info(f"Adding UTM term: {utm_term}")
             lead_data["custom_fields_values"].append(
                 {"field_id": settings.AMO_LEAD_FIELD_UTM_TERM, "values": [{"value": utm_term}]}
+            )
+
+        if traffic_source:
+            logger.info(f"Adding traffic source: {traffic_source}")
+            lead_data["custom_fields_values"].append(
+                {"field_id": settings.AMO_LEAD_FIELD_TRAFFIC_SOURCE, "values": [{"value": traffic_source}]}
             )
 
         if ym_uid:
@@ -797,6 +804,7 @@ class AmoCRMClient:
         grade_class_text: str | None = None,
         is_parent: bool | None = None,
         promo_code: str | None = None,
+        traffic_source: str | None = None,
     ) -> None:
         """
         Обновить кастомные поля сделки и бюджет одним запросом.
@@ -959,6 +967,12 @@ class AmoCRMClient:
                 logger.info(f"Updating UTM term: {utm_term}")
                 update_data["custom_fields_values"].append(
                     {"field_id": settings.AMO_LEAD_FIELD_UTM_TERM, "values": [{"value": utm_term}]}
+                )
+
+            if traffic_source:
+                logger.info(f"Updating traffic source: {traffic_source}")
+                update_data["custom_fields_values"].append(
+                    {"field_id": settings.AMO_LEAD_FIELD_TRAFFIC_SOURCE, "values": [{"value": traffic_source}]}
                 )
 
             if ym_uid:
