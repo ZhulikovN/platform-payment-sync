@@ -220,6 +220,82 @@ def get_course_type_enum_id(course_name: str) -> int | None:
     return settings.AMO_COURSE_TYPE_STANDART
 
 
+# ---------------------------------------------------------------------------
+# Курсы средней школы и специальные курсы (Приоритет 0)
+# ---------------------------------------------------------------------------
+
+# (паттерн_lower, direction_enum_id, subject_enum_id)
+_MIDDLE_SCHOOL_SUBJECT_PATTERNS: list[tuple[str, int, int]] = [
+    ("математика 8 класс", 1381181, 1382395),  # Математика 8 класс
+    ("математика 7 класс", 1381181, 1382393),  # Математика 7 класс
+    ("математика 6 класс", 1381181, 1378893),  # Математика 6 класс
+    ("русский язык 8 класс", 1381181, 1382391),  # Русский язык 8 класс
+    ("русский язык 7 класс", 1381181, 1381097),  # Русский язык 7 класс
+    ("физика 8 класс",      1381181, 1381261),  # Физика 8 класс
+    ("история 8 класс",     1381181, 1382397),  # История 8 класс
+    ("история 7 класс",     1381181, 1381827),  # История 7 класс
+]
+
+# (паттерн_lower, direction_enum_id, tariff_enum_id, subject_enum_id)
+_SPECIAL_COURSE_PATTERNS: list[tuple[str, int, int, int]] = [
+    (
+        "параллельная программа (проф. мат (маша))",
+        1382585,  # Параллельная программа 2к27
+        1377541,  # Самостоятельный
+        1375717,  # Математика | Профиль | Маша
+    ),
+    (
+        "полугодовой 2к27 огэ стандарт (литература огэ)",
+        1382595,  # Полугодовой 2к27 ОГЭ
+        1376634,  # Стандарт
+        1382597,  # Литература ОГЭ
+    ),
+]
+
+_MIDDLE_SCHOOL_TARIFF: dict[str, int] = {
+    "базовый":    1381125,  # Базовый
+    "контроль+":  1381583,  # Контроль+
+}
+
+
+def get_middle_school_mapping(course_name: str) -> tuple[int, int, int] | None:
+    """
+    Вернуть (direction_enum_id, tariff_enum_id, subject_enum_id) для курсов средней
+    школы и специальных курсов.
+
+    Возвращает None если курс не попадает ни под один паттерн.
+
+    Args:
+        course_name: Название курса (произвольный регистр)
+
+    Returns:
+        Кортеж (direction, tariff, subject) или None
+    """
+    course_lower = course_name.lower()
+
+    # Специальные курсы — точное вхождение паттерна, тариф уже известен
+    for pattern, direction, tariff, subject in _SPECIAL_COURSE_PATTERNS:
+        if pattern in course_lower:
+            return direction, tariff, subject
+
+    # Курсы средней школы — тариф определяем из названия
+    for pattern, direction, subject in _MIDDLE_SCHOOL_SUBJECT_PATTERNS:
+        if pattern in course_lower:
+            tariff: int | None = None
+            for tariff_key, tariff_id in _MIDDLE_SCHOOL_TARIFF.items():
+                if tariff_key in course_lower:
+                    tariff = tariff_id
+                    break
+            if tariff is None:
+                logger.warning(
+                    "Тариф не определён для курса средней школы: '%s'", course_name
+                )
+                return None
+            return direction, tariff, subject
+
+    return None
+
+
 def get_grade_text_by_course_name(course_name: str) -> str | None:
     """
     Определить номер класса (текст) по названию курса для поля "Класс" (field_id=806496, textarea).

@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.core.amocrm_client import AmoCRMClient
-from app.core.amocrm_mappings import SUBJECTS_MAPPING, get_direction_enum_id_by_class, get_direction_enum_id_by_course_name, get_course_type_enum_id, get_grade_text_by_course_name
+from app.core.amocrm_mappings import (
+    SUBJECTS_MAPPING,
+    get_direction_enum_id_by_class,
+    get_direction_enum_id_by_course_name,
+    get_course_type_enum_id,
+    get_grade_text_by_course_name,
+    get_middle_school_mapping,
+)
 from app.core.settings import settings
 from app.db.event_logger import EventLogger
 from app.models.payment_webhook import PaymentUTM, PaymentWebhook
@@ -700,72 +707,96 @@ class PaymentProcessor:
         course_type_enum_id = None  # Новое: тип курса (Standart/PRO)
         grade_class_text = None  # Новое: класс (10/11) из названия курса "Погоня"
 
-        # Приоритет 1: Определяем направление по названию первого платного курса
+        # Приоритет 0: Курсы средней школы и специальные курсы
+        # Определяем direction + tariff + subject сразу из названия курса.
+        # Если маппинг найден — пропускаем всю остальную логику определения.
+        _ms_mapping_found = False
         try:
             for item in payment.course_order.course_order_items:
-                if item.cost > 0:  # Только платные курсы
-                    course_name = item.course.name
-                    direction_enum_id = get_direction_enum_id_by_course_name(course_name)
-                    
-                    # Определяем тип курса (Standart/PRO) из того же названия
-                    if course_type_enum_id is None:
-                        course_type_enum_id = get_course_type_enum_id(course_name)
-
-                    # Определяем класс (10/11) из названия курса, если применимо
-                    if grade_class_text is None:
-                        grade_class_text = get_grade_text_by_course_name(course_name)
-                    
-                    if direction_enum_id:
-                        logger.info(f"Direction determined by course name: '{course_name}' → {direction_enum_id}")
+                if item.cost > 0:
+                    ms_result = get_middle_school_mapping(item.course.name)
+                    if ms_result:
+                        direction_enum_id, course_type_enum_id, _ms_subject_id = ms_result
+                        subjects_enum_ids = [_ms_subject_id]
+                        _ms_mapping_found = True
+                        logger.info(
+                            "Средняя школа: '%s' → direction=%d, tariff=%d, subject=%d",
+                            item.course.name,
+                            direction_enum_id,
+                            course_type_enum_id,
+                            _ms_subject_id,
+                        )
                         break
         except Exception as e:
-            logger.warning(f"Error determining direction by course name: {e}")
+            logger.warning(f"Error determining middle school mapping: {e}")
 
-        # Приоритет 2: Если по названию не определили, пробуем по классу пользователя
-        if direction_enum_id is None:
-            user_class = payment.course_order.user.user_class
-            if user_class:
-                try:
-                    direction_enum_id = get_direction_enum_id_by_class(user_class)
-                    if direction_enum_id:
-                        logger.info(f"Direction determined by user class: {user_class} → {direction_enum_id}")
-                except Exception as e:
-                    logger.warning(f"Error determining direction by class: {e}")
-
-        # Приоритет 3 (Fallback): Старая логика по project (ЕГЭ/ОГЭ)
-        if direction_enum_id is None:
+        if not _ms_mapping_found:
+            # Приоритет 1: Определяем направление по названию первого платного курса
             try:
                 for item in payment.course_order.course_order_items:
-                    project_name = item.course.subject.project
-                    if project_name == "ОГЭ":
-                        direction_enum_id = settings.AMO_DIRECTION_OGE
-                        logger.info(f"Direction determined by project (fallback): 'ОГЭ' → {direction_enum_id}")
-                        break
-                    elif project_name == "ЕГЭ":
-                        direction_enum_id = settings.AMO_DIRECTION_EGE
-                        logger.info(f"Direction determined by project (fallback): 'ЕГЭ' → {direction_enum_id}")
-                        break
+                    if item.cost > 0:  # Только платные курсы
+                        course_name = item.course.name
+                        direction_enum_id = get_direction_enum_id_by_course_name(course_name)
+
+                        # Определяем тип курса (Standart/PRO) из того же названия
+                        if course_type_enum_id is None:
+                            course_type_enum_id = get_course_type_enum_id(course_name)
+
+                        # Определяем класс (10/11) из названия курса, если применимо
+                        if grade_class_text is None:
+                            grade_class_text = get_grade_text_by_course_name(course_name)
+
+                        if direction_enum_id:
+                            logger.info(f"Direction determined by course name: '{course_name}' → {direction_enum_id}")
+                            break
             except Exception as e:
-                logger.warning(f"Error determining direction by project: {e}")
+                logger.warning(f"Error determining direction by course name: {e}")
 
-        # Последний fallback: ЕГЭ по умолчанию
-        if direction_enum_id is None:
-            direction_enum_id = settings.AMO_DIRECTION_EGE
-            logger.warning(f"Direction not determined, using ultimate fallback: EGE → {direction_enum_id}")
+            # Приоритет 2: Если по названию не определили, пробуем по классу пользователя
+            if direction_enum_id is None:
+                user_class = payment.course_order.user.user_class
+                if user_class:
+                    try:
+                        direction_enum_id = get_direction_enum_id_by_class(user_class)
+                        if direction_enum_id:
+                            logger.info(f"Direction determined by user class: {user_class} → {direction_enum_id}")
+                    except Exception as e:
+                        logger.warning(f"Error determining direction by class: {e}")
 
-        # Собираем предметы (Профориентация — подарочный курс, не считаем как предмет)
-        for item in payment.course_order.course_order_items:
-            if "профориентация" in item.course.name.lower():
-                logger.debug(f"Пропускаем подарочный курс: '{item.course.name}'")
-                continue
+            # Приоритет 3 (Fallback): Старая логика по project (ЕГЭ/ОГЭ)
+            if direction_enum_id is None:
+                try:
+                    for item in payment.course_order.course_order_items:
+                        project_name = item.course.subject.project
+                        if project_name == "ОГЭ":
+                            direction_enum_id = settings.AMO_DIRECTION_OGE
+                            logger.info(f"Direction determined by project (fallback): 'ОГЭ' → {direction_enum_id}")
+                            break
+                        elif project_name == "ЕГЭ":
+                            direction_enum_id = settings.AMO_DIRECTION_EGE
+                            logger.info(f"Direction determined by project (fallback): 'ЕГЭ' → {direction_enum_id}")
+                            break
+                except Exception as e:
+                    logger.warning(f"Error determining direction by project: {e}")
 
-            subject_name = item.course.subject.name
+            # Последний fallback: ЕГЭ по умолчанию
+            if direction_enum_id is None:
+                direction_enum_id = settings.AMO_DIRECTION_EGE
+                logger.warning(f"Direction not determined, using ultimate fallback: EGE → {direction_enum_id}")
 
-            subject_enum_id = SUBJECTS_MAPPING.get(subject_name)
-            if subject_enum_id:
-                subjects_enum_ids.append(subject_enum_id)
-            else:
-                logger.warning(f"Предмет '{subject_name}' не найден в маппинге")
+            # Собираем предметы (Профориентация — подарочный курс, не считаем как предмет)
+            for item in payment.course_order.course_order_items:
+                if "профориентация" in item.course.name.lower():
+                    logger.debug(f"Пропускаем подарочный курс: '{item.course.name}'")
+                    continue
+
+                subject_name = item.course.subject.name
+
+                subject_enum_id = SUBJECTS_MAPPING.get(subject_name)
+                if subject_enum_id:
+                    subjects_enum_ids.append(subject_enum_id)
+                else:
+                    logger.warning(f"Предмет '{subject_name}' не найден в маппинге")
 
         subjects_enum_ids = list(set(subjects_enum_ids))
         
