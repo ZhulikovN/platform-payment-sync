@@ -148,6 +148,12 @@ class Settings(BaseSettings):
     # Webhook security
     WEBHOOK_SECRET: str = Field(..., description="Секретный ключ для проверки подлинности webhook запросов")
 
+    # Кастомная платёжка (sales-offers)
+    SALES_OFFER_ALLOWED_ENVS: str = Field(
+        default="production",
+        description="Значения поля env вебхука платёжки, которые принимаем (через запятую). Остальные игнорируются",
+    )
+
     # CORS settings
     ALLOWED_ORIGINS: str = Field(..., description="Разрешенные CORS origins (через запятую)")
 

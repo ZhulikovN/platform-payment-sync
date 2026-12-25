@@ -86,6 +86,11 @@ class CourseOrder(BaseModel):
         default=None,
         description="ID существующей сделки в AmoCRM для прямого обновления"
     )
+    crm_payment_id: str | None = Field(
+        default=None,
+        description="ID оплаты для записи в сделку и примечание, если он должен отличаться от payment_id "
+        "(payment_id тогда используется только для защиты от дублей)",
+    )
 
     @field_validator('course_order_items', mode='before')
     @classmethod
@@ -126,6 +131,11 @@ class PaymentWebhook(BaseModel):
     def payment_id(self) -> str | None:
         """Получить payment_id из заказа."""
         return self.course_order.payment_id
+
+    @property
+    def crm_payment_id(self) -> str | None:
+        """Получить ID оплаты для записи в amoCRM (по умолчанию совпадает с payment_id)."""
+        return self.course_order.crm_payment_id or self.course_order.payment_id
 
     @property
     def total_cost(self) -> int:

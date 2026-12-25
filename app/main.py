@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.webhook_payment import router as webhook_router
+from app.api.webhook_sales_offer import router as sales_offer_router
 from app.core.settings import settings
 
 logging.basicConfig(
@@ -32,6 +33,7 @@ app.add_middleware(
 )
 
 app.include_router(webhook_router)
+app.include_router(sales_offer_router)
 
 logger.info("=" * 80)
 logger.info("Platform Payment Sync Service started")

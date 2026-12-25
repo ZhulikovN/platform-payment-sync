@@ -805,7 +805,7 @@ class PaymentProcessor:
         amount = payment.course_order.amount
         payment_status = payment.course_order.status
         payment_date = payment.course_order.updated_at
-        payment_id = payment.course_order.payment_id
+        payment_id = payment.crm_payment_id
 
         # UTM метки (если не пропускаем)
         utm_source = None
@@ -941,8 +941,9 @@ class PaymentProcessor:
         if utm.source:
             note_parts.append(f"Источник: {utm.source}")
 
-        if order.payment_id:
-            note_parts.append(f"Payment ID: {order.payment_id}")
+        crm_payment_id = payment.crm_payment_id
+        if crm_payment_id:
+            note_parts.append(f"Payment ID: {crm_payment_id}")
 
         note_text = "\n".join(note_parts)
 
